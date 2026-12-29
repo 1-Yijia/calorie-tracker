@@ -1,9 +1,12 @@
-import { useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppBar } from "../components/AppBar";
+import { EntryEditSheet } from "../components/EntryEditSheet";
+import { FoodFormSheet } from "../components/FoodFormSheet";
+import { nutrientSummary, scaleNutrients } from "../lib/nutrients";
 import { SLOTS, slot } from "../lib/slots";
-import { estimate } from "../lib/estimate";
 import {
+  FAVOURITE_CAP,
   addEntries,
   addFoodItem,
   deleteEntry,
@@ -12,22 +15,28 @@ import {
   entryTotals,
   favouriteCount,
   favourites,
+  getFoodItem,
   newId,
   searchFoodItems,
   todayKey,
   toggleFavourite,
   updateEntry,
   updateFoodItem,
-  FAVOURITE_CAP,
 } from "../lib/storage";
 import type { FoodItem, LogEntry, MealSlotId } from "../types";
 
 type Pending = { key: string; item: FoodItem; quantity: number };
 const STEP = 0.25;
 
+/**
+ * Logging screen. Pick from common foods (all metrics auto-fill and scale
+ * with quantity), or add a new food with its full metrics. Entries already
+ * logged in this slot can be edited in place.
+ */
 export default function LogSlot() {
+  const nav = useNavigate();
   const { slot: slotParam } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const date = params.get("date") ?? todayKey();
 
   const [slotId, setSlotId] = useState<MealSlotId>(
@@ -36,18 +45,35 @@ export default function LogSlot() {
   const [tab, setTab] = useState<"slot" | "fav">("slot");
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<Pending[]>([]);
-  const [manualDraft, setManualDraft] = useState<{ name: string; calories: string } | null>(
-    null,
-  );
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [manualName, setManualName] = useState<string | null>(null);
+  const [editingFood, setEditingFood] = useState<FoodItem | null>(null);
+  const [editingEntry, setEditingEntry] = useState<LogEntry | null>(null);
+  const [editingPending, setEditingPending] = useState<Pending | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
   const searching = query.trim().length > 0;
-  const showAiRow = query.trim().length >= 2;
 
-  // Saved entries for THIS slot + date (slot-specific).
+  // Keep the slot in sync when arriving via bottom nav / Foods "log now".
+  useEffect(() => {
+    const next = SLOTS.find((s) => s.id === slotParam)?.id;
+    if (next) setSlotId(next);
+  }, [slotParam]);
+
+  // "?food=<id>" (from the Foods tab ＋ button) pre-adds that common food.
+  const preAddedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const foodId = params.get("food");
+    if (!foodId || preAddedFor.current === foodId) return;
+    preAddedFor.current = foodId;
+    const item = getFoodItem(foodId);
+    if (item) setPending((p) => [...p, { key: newId(), item, quantity: 1 }]);
+    const next = new URLSearchParams(params);
+    next.delete("food");
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+
   const logged = useMemo(
     () => entriesForSlot(date, slotId),
     [date, slotId, tick],
@@ -60,105 +86,41 @@ export default function LogSlot() {
     [query, searching, tick],
   );
 
-  /* ---- cache item actions ---- */
+  function refresh() {
+    setTick((t) => t + 1);
+  }
+
+  /* ---- common food actions ---- */
   function star(id: string) {
     const ok = toggleFavourite(id);
     setNotice(ok ? null : `Favourites are full (max ${FAVOURITE_CAP}).`);
-    setTick((t) => t + 1);
-  }
-  function editItemCalories(item: FoodItem) {
-    const v = prompt(
-      `Calories in 1 ${item.unit} of "${item.name}":`,
-      String(item.perUnit.calories),
-    );
-    if (v == null) return;
-    const cals = Math.max(0, Math.round(Number(v) || 0));
-    updateFoodItem(item.id, { perUnit: { ...item.perUnit, calories: cals } });
-    setTick((t) => t + 1);
-  }
-  function deleteItem(item: FoodItem) {
-    if (confirm(`Remove "${item.name}" from your saved items?`)) {
-      deleteFoodItem(item.id);
-      setTick((t) => t + 1);
-    }
+    refresh();
   }
 
   /* ---- pending (unsaved additions) ---- */
   function addToPending(item: FoodItem, quantity = 1) {
     setPending((p) => [...p, { key: newId(), item, quantity }]);
+    setNotice(null);
   }
   function setPendingQty(key: string, q: number) {
     setPending((p) =>
       p.map((x) => (x.key === key ? { ...x, quantity: Math.max(STEP, q) } : x)),
     );
   }
-  function setPendingCalories(key: string, item: FoodItem, cals: number) {
-    const perUnit = { ...item.perUnit, calories: Math.max(0, Math.round(cals || 0)) };
-    updateFoodItem(item.id, { perUnit }); // persist correction to the cache
-    setPending((p) =>
-      p.map((x) => (x.key === key ? { ...x, item: { ...x.item, perUnit } } : x)),
-    );
-    setTick((t) => t + 1);
-  }
   function removePending(key: string) {
     setPending((p) => p.filter((x) => x.key !== key));
-  }
-
-  async function runEstimate() {
-    const q = query.trim();
-    if (!q || loading) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const est = await estimate(q);
-      const item = addFoodItem({
-        name: est.foodName,
-        unit: est.unit,
-        perUnit: {
-          calories: est.caloriesPerUnit,
-          sugarG: est.sugarPerUnitG,
-          sodiumMg: est.sodiumPerUnitMg,
-        },
-        source: "ai",
-      });
-      addToPending(item, est.defaultQuantity);
-      setQuery("");
-      setTick((t) => t + 1);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function addManual() {
-    const q = query.trim();
-    if (!q) return;
-    setManualDraft({ name: q, calories: "" });
-  }
-  function confirmManual() {
-    if (!manualDraft) return;
-    const cals = Math.max(0, Math.round(Number(manualDraft.calories) || 0));
-    const item = addFoodItem({
-      name: manualDraft.name,
-      unit: "serving",
-      perUnit: { calories: cals, sugarG: 0, sodiumMg: 0 },
-      source: "manual",
-    });
-    addToPending(item);
-    setQuery("");
-    setManualDraft(null);
-    setTick((t) => t + 1);
   }
 
   /* ---- saved-entry actions ---- */
   function setEntryQty(id: string, q: number) {
     updateEntry(id, { quantity: Math.max(STEP, q) });
-    setTick((t) => t + 1);
+    refresh();
   }
-  function removeEntry(id: string) {
-    deleteEntry(id);
-    setTick((t) => t + 1);
+  function removeEntry(entry: LogEntry) {
+    if (confirm(`Delete “${entry.name}” from your log?`)) {
+      deleteEntry(entry.id);
+      refresh();
+    }
   }
 
   function save() {
@@ -175,22 +137,28 @@ export default function LogSlot() {
     }));
     addEntries(entries);
     setPending([]);
-    setTab("slot");
-    setTick((t) => t + 1);
+    // Land on the daily summary so the result (and editing) is one glance away.
+    nav(`/summary?date=${date}`);
   }
 
-  const totalKcal = pending.reduce(
-    (s, p) => s + Math.round(p.item.perUnit.calories * p.quantity),
-    0,
+  const pendingTotals = pending.reduce(
+    (sum, p) => {
+      const t = scaleNutrients(p.item.perUnit, p.quantity);
+      return {
+        calories: sum.calories + t.calories,
+        proteinG: Math.round((sum.proteinG + t.proteinG) * 10) / 10,
+      };
+    },
+    { calories: 0, proteinG: 0 },
   );
 
   /* ---- render helpers ---- */
-  function CacheRow({ f }: { f: FoodItem }) {
+  function FoodRow({ f }: { f: FoodItem }) {
     return (
       <div className="result">
         <button
           className={`star ${favIds.has(f.id) ? "on" : ""}`}
-          aria-label="Favourite"
+          aria-label={`Favourite ${f.name}`}
           onClick={() => star(f.id)}
         >
           {favIds.has(f.id) ? "★" : "☆"}
@@ -198,16 +166,17 @@ export default function LogSlot() {
         <div className="info">
           <div className="rname">{f.name}</div>
           <div className="rmeta tnum">
-            {f.perUnit.calories} kcal for 1 {f.unit}
+            {nutrientSummary(f.perUnit)} / {f.unit}
           </div>
         </div>
-        <button className="rowicon" aria-label="Edit calories" onClick={() => editItemCalories(f)}>
+        <button
+          className="rowicon"
+          aria-label={`Edit ${f.name} in common foods`}
+          onClick={() => setEditingFood(f)}
+        >
           ✎
         </button>
-        <button className="rowicon" aria-label="Delete item" onClick={() => deleteItem(f)}>
-          🗑
-        </button>
-        <button className="add" aria-label="Add" onClick={() => addToPending(f)}>
+        <button className="add" aria-label={`Add ${f.name}`} onClick={() => addToPending(f)}>
           +
         </button>
       </div>
@@ -216,11 +185,15 @@ export default function LogSlot() {
 
   return (
     <div className="screen">
-      <AppBar title="Meal Log" back />
+      <AppBar title="Add Food" back />
       <div className="content">
-        {/* slot picker */}
+        {/* date + slot picker */}
         <div className="field" style={{ margin: 0 }}>
+          <label htmlFor="log-slot">
+            Logging for {date === todayKey() ? "today" : date}
+          </label>
           <select
+            id="log-slot"
             className="choice"
             style={{ width: "100%", fontWeight: 700 }}
             value={slotId}
@@ -234,14 +207,14 @@ export default function LogSlot() {
           </select>
         </div>
 
-        {/* search */}
+        {/* search common foods */}
         <div className="searchrow">
           <div className="search">
             <span className="mag">⌕</span>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search or describe a food"
+              placeholder="Search common foods"
               autoComplete="off"
             />
             {query && (
@@ -252,38 +225,32 @@ export default function LogSlot() {
           </div>
         </div>
 
-        {error && <p className="error">{error}</p>}
         {notice && <p className="muted-note">{notice}</p>}
 
         {searching ? (
-          /* ---- SEARCH MODE: cache matches + AI estimate ---- */
           <>
-            {searching && (
-              <button className="ai-row manual-row" onClick={addManual}>
-                <span>✏️</span>
-                <span className="txt">Add “{query.trim()}” manually</span>
-              </button>
-            )}
-            {showAiRow && (
-              <button className="ai-row" onClick={runEstimate} disabled={loading}>
-                <span>✨</span>
-                <span className="txt">
-                  {loading
-                    ? "Estimating with AI…"
-                    : `Estimate “${query.trim()}” with AI`}
-                </span>
-              </button>
-            )}
-            {matches.length > 0 && (
+            {matches.length > 0 ? (
               <div className="list">
                 {matches.map((f) => (
-                  <CacheRow key={f.id} f={f} />
+                  <FoodRow key={f.id} f={f} />
                 ))}
               </div>
+            ) : (
+              <p className="muted-note">
+                No common food matches “{query.trim()}” yet.
+              </p>
             )}
+            <button
+              className="add-new-row"
+              onClick={() => setManualName(query.trim())}
+            >
+              <span>✏️</span>
+              <span className="txt">
+                Add “{query.trim()}” as a new food with its metrics
+              </span>
+            </button>
           </>
         ) : (
-          /* ---- BROWSE MODE: this slot's entries, or favourites ---- */
           <>
             <div className="tabs">
               <button
@@ -313,16 +280,27 @@ export default function LogSlot() {
                         >
                           {favIds.has(e.foodItemId) ? "★" : "☆"}
                         </button>
-                        <div className="info">
+                        <button
+                          className="info info-btn"
+                          onClick={() => setEditingEntry(e)}
+                          aria-label={`Edit ${e.name}`}
+                        >
                           <div className="pname">{e.name}</div>
                           <div className="pmeta tnum">
-                            {e.perUnit.calories} kcal / {e.unit}
+                            {nutrientSummary(entryTotals(e))} · tap to edit
                           </div>
-                        </div>
+                        </button>
+                        <button
+                          className="rowicon"
+                          aria-label={`Edit ${e.name}`}
+                          onClick={() => setEditingEntry(e)}
+                        >
+                          ✎
+                        </button>
                         <button
                           className="trash"
-                          aria-label="Remove"
-                          onClick={() => removeEntry(e.id)}
+                          aria-label={`Delete ${e.name}`}
+                          onClick={() => removeEntry(e)}
                         >
                           🗑
                         </button>
@@ -352,20 +330,21 @@ export default function LogSlot() {
               ) : (
                 <div className="empty">
                   <span className="big">🍽️</span>
-                  Nothing logged for {slot(slotId).name} yet. Search a food above to add
-                  it.
+                  Nothing logged for {slot(slotId).name} yet. Search a common
+                  food above, or pick from your favourites.
                 </div>
               )
             ) : favs.length > 0 ? (
               <div className="list">
                 {favs.map((f) => (
-                  <CacheRow key={f.id} f={f} />
+                  <FoodRow key={f.id} f={f} />
                 ))}
               </div>
             ) : (
               <div className="empty">
                 <span className="big">⭐</span>
-                No favourites yet. Tap the ☆ on any item to save it here.
+                No favourites yet. Tap the ☆ on any common food to pin it here,
+                or manage everything on the Foods tab.
               </div>
             )}
           </>
@@ -377,28 +356,30 @@ export default function LogSlot() {
             <div className="section-title">Adding to {slot(slotId).name}</div>
             <div className="list">
               {pending.map((p) => {
-                const kcal = Math.round(p.item.perUnit.calories * p.quantity);
+                const totals = scaleNutrients(p.item.perUnit, p.quantity);
                 return (
                   <div className="card pending" key={p.key}>
                     <div className="phead">
-                      <div className="info">
+                      <button
+                        className="info info-btn"
+                        onClick={() => setEditingPending(p)}
+                        aria-label={`Edit ${p.item.name} before saving`}
+                      >
                         <div className="pname">{p.item.name}</div>
-                        <div className="pmeta">
-                          <input
-                            className="cal-inline tnum"
-                            type="number"
-                            inputMode="numeric"
-                            value={p.item.perUnit.calories}
-                            onChange={(e) =>
-                              setPendingCalories(p.key, p.item, Number(e.target.value))
-                            }
-                          />{" "}
-                          kcal / {p.item.unit} — tap to fix
+                        <div className="pmeta tnum">
+                          {nutrientSummary(totals)} · tap to adjust metrics
                         </div>
-                      </div>
+                      </button>
+                      <button
+                        className="rowicon"
+                        aria-label={`Edit ${p.item.name} before saving`}
+                        onClick={() => setEditingPending(p)}
+                      >
+                        ✎
+                      </button>
                       <button
                         className="trash"
-                        aria-label="Remove"
+                        aria-label={`Remove ${p.item.name}`}
                         onClick={() => removePending(p.key)}
                       >
                         🗑
@@ -421,7 +402,7 @@ export default function LogSlot() {
                         </button>
                         <span className="unit">{p.item.unit}</span>
                       </div>
-                      <span className="pkcal tnum">{kcal} kcal</span>
+                      <span className="pkcal tnum">{totals.calories} kcal</span>
                     </div>
                   </div>
                 );
@@ -433,8 +414,11 @@ export default function LogSlot() {
 
       {pending.length > 0 && (
         <div className="savebar">
-          <div className="total">
-            Total intake for {slot(slotId).name}: <strong>{totalKcal} kcal</strong>
+          <div className="total tnum">
+            Adding to {slot(slotId).name}:{" "}
+            <strong>{pendingTotals.calories.toLocaleString()} kcal</strong>
+            {pendingTotals.proteinG > 0 &&
+              ` · ${pendingTotals.proteinG}g protein`}
           </div>
           <button className="btn primary block" onClick={save}>
             Save {pending.length} item{pending.length > 1 ? "s" : ""}
@@ -442,46 +426,163 @@ export default function LogSlot() {
         </div>
       )}
 
-      {manualDraft && (
-        <div className="overlay" onClick={() => setManualDraft(null)}>
-          <form
-            className="sheet"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => {
-              e.preventDefault();
-              confirmManual();
-            }}
-          >
-            <h3>Add “{manualDraft.name}”</h3>
-            <div className="field">
-              <label htmlFor="manual-cals">Calories per serving</label>
-              <input
-                id="manual-cals"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                autoFocus
-                placeholder="e.g. 415"
-                value={manualDraft.calories}
-                onChange={(e) =>
-                  setManualDraft((d) => (d ? { ...d, calories: e.target.value } : d))
-                }
-              />
-            </div>
-            <div className="sheet-actions">
-              <button
-                type="button"
-                className="btn ghost block"
-                onClick={() => setManualDraft(null)}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="btn primary block">
-                Add
-              </button>
-            </div>
-          </form>
-        </div>
+      {/* new food (manual) with full metrics */}
+      {manualName !== null && (
+        <FoodFormSheet
+          title={`Add “${manualName}”`}
+          submitLabel="Add to log"
+          initialName={manualName}
+          showSaveToLibrary
+          onCancel={() => setManualName(null)}
+          onSubmit={(r) => {
+            const item = r.saveToLibrary
+              ? addFoodItem({
+                  name: r.name,
+                  unit: r.unit,
+                  perUnit: r.perUnit,
+                })
+              : {
+                  id: newId(),
+                  name: r.name,
+                  unit: r.unit,
+                  perUnit: r.perUnit,
+                  favourite: false,
+                  useCount: 0,
+                  lastUsedAt: Date.now(),
+                };
+            addToPending(item);
+            setQuery("");
+            setManualName(null);
+            refresh();
+          }}
+        />
+      )}
+
+      {/* edit a common food from search/favourites */}
+      {editingFood && (
+        <FoodFormSheet
+          title={`Edit “${editingFood.name}”`}
+          submitLabel="Save changes"
+          initialName={editingFood.name}
+          initialUnit={editingFood.unit}
+          initialPerUnit={editingFood.perUnit}
+          initialFavourite={editingFood.favourite}
+          showFavourite
+          onCancel={() => setEditingFood(null)}
+          onDelete={() => {
+            if (
+              confirm(
+                `Delete “${editingFood.name}” from common foods? Past log entries won't change.`,
+              )
+            ) {
+              deleteFoodItem(editingFood.id);
+              setEditingFood(null);
+              refresh();
+            }
+          }}
+          onSubmit={(r) => {
+            updateFoodItem(editingFood.id, {
+              name: r.name,
+              unit: r.unit,
+              perUnit: r.perUnit,
+              favourite: r.favourite,
+            });
+            // Keep any pending copy of this food in sync with the edit.
+            setPending((p) =>
+              p.map((x) =>
+                x.item.id === editingFood.id
+                  ? {
+                      ...x,
+                      item: {
+                        ...x.item,
+                        name: r.name,
+                        unit: r.unit,
+                        perUnit: r.perUnit,
+                      },
+                    }
+                  : x,
+              ),
+            );
+            setEditingFood(null);
+            refresh();
+          }}
+        />
+      )}
+
+      {/* edit an already-logged entry */}
+      {editingEntry && (
+        <EntryEditSheet
+          entry={editingEntry}
+          canUpdateCommonFood={!!getFoodItem(editingEntry.foodItemId)}
+          onCancel={() => setEditingEntry(null)}
+          onDelete={() => {
+            deleteEntry(editingEntry.id);
+            setEditingEntry(null);
+            refresh();
+          }}
+          onSave={(patch, updateCommon) => {
+            updateEntry(editingEntry.id, patch);
+            if (updateCommon)
+              updateFoodItem(editingEntry.foodItemId, {
+                name: patch.name,
+                unit: patch.unit,
+                perUnit: patch.perUnit,
+              });
+            setEditingEntry(null);
+            refresh();
+          }}
+        />
+      )}
+
+      {/* adjust a pending item before saving */}
+      {editingPending && (
+        <EntryEditSheet
+          entry={{
+            id: editingPending.key,
+            date,
+            slot: slotId,
+            foodItemId: editingPending.item.id,
+            name: editingPending.item.name,
+            unit: editingPending.item.unit,
+            perUnit: editingPending.item.perUnit,
+            quantity: editingPending.quantity,
+            createdAt: Date.now(),
+          }}
+          canUpdateCommonFood={!!getFoodItem(editingPending.item.id)}
+          showDateSlot={false}
+          deleteLabel="Remove from this log"
+          onCancel={() => setEditingPending(null)}
+          onDelete={() => {
+            removePending(editingPending.key);
+            setEditingPending(null);
+          }}
+          onSave={(patch, updateCommon) => {
+            setPending((p) =>
+              p.map((x) =>
+                x.key === editingPending.key
+                  ? {
+                      ...x,
+                      quantity: patch.quantity,
+                      item: {
+                        ...x.item,
+                        name: patch.name,
+                        unit: patch.unit,
+                        perUnit: patch.perUnit,
+                      },
+                    }
+                  : x,
+              ),
+            );
+            if (updateCommon)
+              updateFoodItem(editingPending.item.id, {
+                name: patch.name,
+                unit: patch.unit,
+                perUnit: patch.perUnit,
+              });
+            setEditingPending(null);
+            refresh();
+          }}
+        />
       )}
     </div>
   );

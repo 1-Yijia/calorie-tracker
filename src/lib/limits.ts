@@ -33,6 +33,11 @@ export function tdee(p: Profile): number {
   return bmr(p) * ACTIVITY_FACTORS[p.activity];
 }
 
+/** Daily protein goal in grams: 1.4 g per kg body weight. Editable in limits. */
+export function proteinTargetG(weightKg: number): number {
+  return Math.round(weightKg * 1.4);
+}
+
 /**
  * Derive daily limits from a profile + goal.
  * Reproduces the Healthy 365 reference (≈1570 / 39 / 2000) for
@@ -51,6 +56,7 @@ export function computeLimits(p: Profile): Limits {
 
   return {
     calories,
+    proteinG: proteinTargetG(p.weightKg),
     sugarG: Math.round((calories * 0.1) / 4), // ≤10% of energy from sugar, 4 kcal/g
     sodiumMg: 2000, // HPB fixed daily recommendation
     custom: false,

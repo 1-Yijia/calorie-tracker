@@ -154,6 +154,18 @@ export function ProfileForm({
               />
             </div>
             <div className="field">
+              <label>Protein goal (g)</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={limits.proteinG || ""}
+                onChange={(e) => setLimit("proteinG", Number(e.target.value))}
+              />
+              <div className="hint">
+                Defaults to 1.4 g per kg of body weight.
+              </div>
+            </div>
+            <div className="field">
               <label>Sugar (g)</label>
               <input
                 type="number"
@@ -184,6 +196,7 @@ export function ProfileForm({
         ) : (
           <div className="tnum" style={{ fontSize: 15, color: "var(--ink)", lineHeight: 1.9 }}>
             <div>🔥 {limits.calories.toLocaleString()} kcal</div>
+            <div>🥚 {limits.proteinG} g protein</div>
             <div>🍬 {limits.sugarG} g sugar</div>
             <div>🧂 {limits.sodiumMg.toLocaleString()} mg sodium</div>
           </div>

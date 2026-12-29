@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AppBar } from "../components/AppBar";
 import { NutrientCard } from "../components/NutrientCard";
 import { MealSlotRow } from "../components/MealSlotRow";
+import { ZERO_NUTRIENTS } from "../lib/nutrients";
 import { SLOTS } from "../lib/slots";
 import {
   dayTotals,
@@ -34,11 +35,14 @@ export default function Home() {
   const [params] = useSearchParams();
   const [date, setDate] = useState(params.get("date") ?? todayKey());
   const [limits, setLimits] = useState<Limits | null>(null);
-  const [totals, setTotals] = useState<Nutrients>({
-    calories: 0,
-    sugarG: 0,
-    sodiumMg: 0,
-  });
+  const [totals, setTotals] = useState<Nutrients>({ ...ZERO_NUTRIENTS });
+
+  // Bottom-nav "Today" links here with ?date=<today>; follow it even when
+  // Home is already mounted showing another day.
+  const paramDate = params.get("date");
+  useEffect(() => {
+    if (paramDate) setDate(paramDate);
+  }, [paramDate]);
   const [perSlot, setPerSlot] = useState<Record<string, { kcal: number; count: number }>>(
     {},
   );
@@ -65,10 +69,10 @@ export default function Home() {
         right={
           <button
             className="iconbtn"
-            aria-label="Trends"
-            onClick={() => nav("/trends")}
+            aria-label="Daily limits"
+            onClick={() => nav("/limits")}
           >
-            📊
+            ⚙️
           </button>
         }
       />

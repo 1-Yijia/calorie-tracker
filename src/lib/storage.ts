@@ -6,7 +6,17 @@ import type {
   Nutrients,
   Profile,
 } from "../types";
+import { proteinTargetG } from "./limits";
+import {
+  ZERO_NUTRIENTS,
+  addNutrients,
+  normalizeNutrients,
+  scaleNutrients,
+} from "./nutrients";
 
+// Storage keys stay at v2 on purpose: existing on-device data (profile,
+// limits, saved foods, log history) is read as-is and migrated in memory
+// by the normalize* helpers below, so nothing logged so far is lost.
 const K = {
   profile: "ct/profile/v2",
   limits: "ct/limits/v2",
@@ -55,7 +65,18 @@ export function setProfile(p: Profile): void {
 }
 
 export function getLimits(): Limits | null {
-  return read<Limits | null>(K.limits, null);
+  const raw = read<Partial<Limits> | null>(K.limits, null);
+  if (!raw) return null;
+  // Older saved limits have no protein target; derive one from the profile.
+  const profile = getProfile();
+  return {
+    calories: raw.calories ?? 0,
+    proteinG:
+      raw.proteinG ?? (profile ? proteinTargetG(profile.weightKg) : 0),
+    sugarG: raw.sugarG ?? 0,
+    sodiumMg: raw.sodiumMg ?? 0,
+    custom: raw.custom ?? false,
+  };
 }
 export function setLimits(l: Limits): void {
   write(K.limits, l);
@@ -65,10 +86,25 @@ export function isOnboarded(): boolean {
   return getProfile() !== null && getLimits() !== null;
 }
 
-/* ---------- food items (cache + favourites) ---------- */
+/* ---------- common foods (the Foods library) ---------- */
+
+// Older records may carry extra fields (e.g. a "source") and per-unit
+// metrics with only calories/sugar/sodium. Rebuilding the object here
+// drops the extras and fills missing metrics with 0.
+function normalizeFood(raw: Partial<FoodItem>): FoodItem {
+  return {
+    id: raw.id ?? newId(),
+    name: raw.name ?? "Unnamed food",
+    unit: raw.unit?.trim() || "serving",
+    perUnit: normalizeNutrients(raw.perUnit),
+    favourite: raw.favourite ?? false,
+    useCount: raw.useCount ?? 0,
+    lastUsedAt: raw.lastUsedAt ?? 0,
+  };
+}
 
 function readFoods(): FoodItem[] {
-  return read<FoodItem[]>(K.foods, []);
+  return read<Partial<FoodItem>[]>(K.foods, []).map(normalizeFood);
 }
 function writeFoods(items: FoodItem[]): void {
   write(K.foods, items);
@@ -78,44 +114,54 @@ function normalize(s: string): string {
   return s.trim().toLowerCase();
 }
 
+/** Favourites first, then most recently / frequently used, then A–Z. */
+function byUsefulness(a: FoodItem, b: FoodItem): number {
+  return (
+    Number(b.favourite) - Number(a.favourite) ||
+    b.lastUsedAt - a.lastUsedAt ||
+    b.useCount - a.useCount ||
+    a.name.localeCompare(b.name)
+  );
+}
+
 export function getFoodItem(id: string): FoodItem | undefined {
   return readFoods().find((f) => f.id === id);
 }
 
-/** Instant, API-free search over cached items by name substring. */
+/** Every common food, for the central Foods library screen. */
+export function allFoodItems(): FoodItem[] {
+  return readFoods().sort(byUsefulness);
+}
+
+/** Search common foods by name substring (empty query = all). */
 export function searchFoodItems(query: string): FoodItem[] {
   const q = normalize(query);
   const items = readFoods();
   const matched = q ? items.filter((f) => normalize(f.name).includes(q)) : items;
-  return matched.sort(byRecency);
-}
-
-export function recentItems(limit = 50): FoodItem[] {
-  return readFoods().sort(byRecency).slice(0, limit);
+  return matched.sort(byUsefulness);
 }
 
 export function favourites(): FoodItem[] {
   return readFoods()
     .filter((f) => f.favourite)
-    .sort(byRecency);
+    .sort(byUsefulness);
 }
 
 export function favouriteCount(): number {
   return readFoods().filter((f) => f.favourite).length;
 }
 
-function byRecency(a: FoodItem, b: FoodItem): number {
-  return b.lastUsedAt - a.lastUsedAt || b.useCount - a.useCount;
-}
-
-/** Insert a new cached food item (from AI or manual entry). */
+/** Insert a new common food. */
 export function addFoodItem(
-  data: Omit<FoodItem, "id" | "favourite" | "useCount" | "lastUsedAt">,
+  data: Omit<FoodItem, "id" | "useCount" | "lastUsedAt" | "favourite"> &
+    Partial<Pick<FoodItem, "favourite">>,
 ): FoodItem {
   const item: FoodItem = {
-    ...data,
+    name: data.name,
+    unit: data.unit?.trim() || "serving",
+    perUnit: normalizeNutrients(data.perUnit),
     id: newId(),
-    favourite: false,
+    favourite: data.favourite ?? false,
     useCount: 0,
     lastUsedAt: Date.now(),
   };
@@ -124,7 +170,21 @@ export function addFoodItem(
 }
 
 export function updateFoodItem(id: string, patch: Partial<FoodItem>): void {
-  writeFoods(readFoods().map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  writeFoods(
+    readFoods().map((f) =>
+      f.id === id
+        ? normalizeFood({
+            ...f,
+            ...patch,
+            perUnit: patch.perUnit ?? f.perUnit,
+          })
+        : f,
+    ),
+  );
+}
+
+export function deleteFoodItem(id: string): void {
+  writeFoods(readFoods().filter((f) => f.id !== id));
 }
 
 /** Toggle favourite; returns false (and no-ops) if it would exceed the cap. */
@@ -150,8 +210,22 @@ export function bumpUsage(id: string, at = Date.now()): void {
 
 /* ---------- log entries ---------- */
 
+function normalizeEntry(raw: Partial<LogEntry>): LogEntry {
+  return {
+    id: raw.id ?? newId(),
+    date: raw.date ?? todayKey(),
+    slot: raw.slot ?? "morning",
+    foodItemId: raw.foodItemId ?? "",
+    name: raw.name ?? "Unnamed food",
+    unit: raw.unit?.trim() || "serving",
+    perUnit: normalizeNutrients(raw.perUnit),
+    quantity: raw.quantity && raw.quantity > 0 ? raw.quantity : 1,
+    createdAt: raw.createdAt ?? 0,
+  };
+}
+
 function readLogs(): LogEntry[] {
-  return read<LogEntry[]>(K.logs, []);
+  return read<Partial<LogEntry>[]>(K.logs, []).map(normalizeEntry);
 }
 function writeLogs(entries: LogEntry[]): void {
   write(K.logs, entries);
@@ -169,8 +243,8 @@ export function entriesForSlot(date: string, slotId: MealSlotId): LogEntry[] {
 
 export function addEntries(entries: LogEntry[]): void {
   if (entries.length === 0) return;
-  writeLogs([...readLogs(), ...entries]);
-  // Bump usage on the underlying cached items.
+  writeLogs([...readLogs(), ...entries.map(normalizeEntry)]);
+  // Bump usage on the underlying common foods (ad-hoc entries have no match).
   const now = Date.now();
   for (const e of entries) bumpUsage(e.foodItemId, now);
 }
@@ -180,34 +254,21 @@ export function deleteEntry(id: string): void {
 }
 
 export function updateEntry(id: string, patch: Partial<LogEntry>): void {
-  writeLogs(readLogs().map((e) => (e.id === id ? { ...e, ...patch } : e)));
-}
-
-export function deleteFoodItem(id: string): void {
-  writeFoods(readFoods().filter((f) => f.id !== id));
+  writeLogs(
+    readLogs().map((e) =>
+      e.id === id ? normalizeEntry({ ...e, ...patch }) : e,
+    ),
+  );
 }
 
 /* ---------- totals ---------- */
 
-const ZERO: Nutrients = { calories: 0, sugarG: 0, sodiumMg: 0 };
-
 export function entryTotals(e: LogEntry): Nutrients {
-  return {
-    calories: Math.round(e.perUnit.calories * e.quantity),
-    sugarG: Math.round(e.perUnit.sugarG * e.quantity),
-    sodiumMg: Math.round(e.perUnit.sodiumMg * e.quantity),
-  };
+  return scaleNutrients(e.perUnit, e.quantity);
 }
 
 export function sumNutrients(list: Nutrients[]): Nutrients {
-  return list.reduce(
-    (acc, n) => ({
-      calories: acc.calories + n.calories,
-      sugarG: acc.sugarG + n.sugarG,
-      sodiumMg: acc.sodiumMg + n.sodiumMg,
-    }),
-    { ...ZERO },
-  );
+  return list.reduce(addNutrients, { ...ZERO_NUTRIENTS });
 }
 
 export function slotTotals(date: string, slotId: MealSlotId): Nutrients {

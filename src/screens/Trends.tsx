@@ -22,7 +22,7 @@ export default function Trends() {
   const limit = limits?.calories ?? 0;
   const today = todayKey();
 
-  const [mode, setMode] = useState<Mode>("month");
+  const [mode, setMode] = useState<Mode>("week");
   const [cursor, setCursor] = useState(today); // any day inside the shown period
 
   const cur = toDate(cursor);
@@ -57,18 +57,21 @@ export default function Trends() {
     let logged = 0;
     let onTarget = 0;
     let sum = 0;
+    let proteinSum = 0;
     for (const k of real) {
-      const cals = dayTotals(k).calories;
-      if (cals > 0) {
+      const totals = dayTotals(k);
+      if (totals.calories > 0) {
         logged++;
-        sum += cals;
-        if (limit > 0 && cals <= limit) onTarget++;
+        sum += totals.calories;
+        proteinSum += totals.proteinG;
+        if (limit > 0 && totals.calories <= limit) onTarget++;
       }
     }
     return {
       logged,
       onTarget,
       avg: logged ? Math.round(sum / logged) : 0,
+      avgProtein: logged ? Math.round(proteinSum / logged) : 0,
     };
   }, [days, limit, today]);
 
@@ -110,7 +113,7 @@ export default function Trends() {
 
   return (
     <div className="screen">
-      <AppBar title="Trends" back />
+      <AppBar title="Week" />
       <div className="content">
         {/* period nav */}
         <div className="trends-head">
@@ -159,6 +162,10 @@ export default function Trends() {
               <span className="s-of">/{stats.logged}</span>
             </div>
             <div className="s-l">within limit</div>
+          </div>
+          <div className="stat">
+            <div className="s-n tnum">{stats.avgProtein}g</div>
+            <div className="s-l">avg protein</div>
           </div>
           <div className="stat">
             <div className="s-n tnum">{stats.logged}</div>

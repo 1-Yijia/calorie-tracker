@@ -15,11 +15,17 @@ export type MealSlotId =
   | "evening"
   | "night";
 
-export type Confidence = "low" | "medium" | "high";
-
-/** The three nutrients the app tracks. */
+/**
+ * The full set of metrics tracked for a food / log entry.
+ * Older saved data may only have calories, sugarG and sodiumMg;
+ * storage normalizes missing fields to 0 on read.
+ */
 export type Nutrients = {
   calories: number; // kcal
+  proteinG: number; // grams
+  carbsG: number; // grams
+  fatG: number; // grams
+  fibreG: number; // grams
   sugarG: number; // grams
   sodiumMg: number; // milligrams
 };
@@ -33,21 +39,29 @@ export type Profile = {
   activity: Activity;
 };
 
-export type Limits = Nutrients & {
+/** Daily targets. Only these four have limits; the rest are tracked as totals. */
+export type Limits = {
+  calories: number; // kcal
+  proteinG: number; // grams (a goal to reach, not a cap)
+  sugarG: number; // grams
+  sodiumMg: number; // milligrams
   /** true if the user hand-edited limits away from the computed values. */
   custom: boolean;
 };
 
-/** A reusable food definition — the cache + favourites list. */
+/**
+ * A common food: a reusable definition with per-serving metrics.
+ * Managed centrally on the Foods tab; selecting one while logging
+ * auto-fills all of its metrics.
+ */
 export type FoodItem = {
   id: string;
   name: string;
-  unit: string; // "whole" | "bowl" | "cup" | "slice" | "tbsp" | "serving" | "100 g" ...
-  perUnit: Nutrients; // nutrition for ONE unit
+  unit: string; // serving label: "serving" | "piece" | "bowl" | "cup" | "100 g" ...
+  perUnit: Nutrients; // metrics for ONE unit/serving
   favourite: boolean;
   useCount: number;
   lastUsedAt: number;
-  source: "ai" | "manual";
 };
 
 /** One logged consumption. Snapshots the item so later edits don't rewrite history. */
@@ -61,16 +75,4 @@ export type LogEntry = {
   perUnit: Nutrients;
   quantity: number; // number of units/portions
   createdAt: number;
-};
-
-/** What the AI endpoint returns for a described food (per single unit). */
-export type Estimate = {
-  foodName: string;
-  unit: string;
-  defaultQuantity: number;
-  caloriesPerUnit: number;
-  sugarPerUnitG: number;
-  sodiumPerUnitMg: number;
-  confidence: Confidence;
-  assumptions: string;
 };
