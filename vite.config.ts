@@ -9,14 +9,14 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon-192.png", "icon-512.png"],
+      includeAssets: ["icon-192.png", "icon-512.png", "lucky.webp"],
       manifest: {
         name: "Calorie Tracker",
         short_name: "Calories",
         description:
-          "Log meals from your common foods; calories, protein, sugar and more fill in automatically.",
-        theme_color: "#16a34a",
-        background_color: "#0b1120",
+          "Log meals with Lucky from your common foods; calories, protein, sugar and more fill in automatically.",
+        theme_color: "#f2788c",
+        background_color: "#fff7ec",
         display: "standalone",
         orientation: "portrait",
         start_url: "/",

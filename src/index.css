@@ -1,30 +1,32 @@
 :root {
   /* surfaces */
-  --bg: #f4f5f7;
-  --surface: #ffffff;
-  --surface-2: #f8f9fb;
-  --border: #ebedf1;
-  --border-strong: #dfe3e9;
+  --bg: #fff7ec;
+  --surface: #fffdf9;
+  --surface-2: #fff1e0;
+  --border: #f5e3d0;
+  --border-strong: #edd2ba;
 
   /* ink */
-  --ink: #10182a;
-  --body: #48505f;
-  --muted: #8b93a3;
+  --ink: #4a3428;
+  --body: #71584a;
+  --muted: #ab8d7c;
 
   /* brand + status */
-  --brand: #4f6af6;
-  --brand-ink: #3a54e0;
-  --brand-soft: #eef1fe;
-  --good: #17a34a;
+  --brand: #f2788c;
+  --brand-ink: #d84f68;
+  --brand-soft: #ffe9ee;
+  --peach: #ffb37e;
+  --butter: #ffe9b8;
+  --good: #3da35d;
   --warn: #f59e0b;
   --over: #ef4444;
 
   /* shape */
-  --r-lg: 20px;
-  --r-md: 14px;
-  --r-sm: 10px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 4px 16px rgba(16, 24, 40, 0.06);
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --r-lg: 24px;
+  --r-md: 18px;
+  --r-sm: 12px;
+  --shadow: 0 2px 4px rgba(180, 120, 70, 0.06), 0 8px 24px rgba(180, 120, 70, 0.1);
+  --shadow-sm: 0 1px 3px rgba(180, 120, 70, 0.08);
 
   color-scheme: light;
 }
@@ -69,7 +71,7 @@ button {
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
   padding: max(10px, env(safe-area-inset-top)) 12px 10px;
-  background: rgba(244, 245, 247, 0.86);
+  background: rgba(255, 247, 236, 0.88);
   backdrop-filter: saturate(180%) blur(12px);
   border-bottom: 1px solid var(--border);
 }
@@ -186,7 +188,7 @@ button {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--brand);
+  background: linear-gradient(90deg, var(--peach), var(--brand));
   transition: width 0.35s ease;
 }
 .bar.good > span {
@@ -238,8 +240,8 @@ button {
 .slot .emoji {
   width: 42px;
   height: 42px;
-  border-radius: 12px;
-  background: var(--surface-2);
+  border-radius: 16px;
+  background: var(--butter);
   display: grid;
   place-items: center;
   font-size: 20px;
@@ -287,7 +289,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: var(--r-md);
+  border-radius: 999px;
   padding: 14px 18px;
   font-size: 15px;
   font-weight: 700;
@@ -299,11 +301,13 @@ button {
   width: 100%;
 }
 .btn.primary {
-  background: var(--brand);
+  background: linear-gradient(135deg, var(--peach), var(--brand));
   color: #fff;
+  box-shadow: 0 4px 14px rgba(242, 120, 140, 0.35);
 }
 .btn.primary:active {
   background: var(--brand-ink);
+  box-shadow: none;
 }
 .btn.primary:disabled {
   opacity: 0.5;
@@ -321,7 +325,7 @@ button {
   bottom: calc(64px + env(safe-area-inset-bottom));
   z-index: 20;
   padding: 12px 16px;
-  background: linear-gradient(180deg, rgba(244, 245, 247, 0), var(--bg) 34%);
+  background: linear-gradient(180deg, rgba(255, 247, 236, 0), var(--bg) 34%);
 }
 .savebar .total {
   text-align: center;
@@ -961,7 +965,7 @@ button {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 253, 249, 0.94);
   backdrop-filter: saturate(180%) blur(12px);
   border-top: 1px solid var(--border);
 }
@@ -993,11 +997,11 @@ button {
   height: 42px;
   margin-top: -18px;
   border-radius: 50%;
-  background: var(--brand);
+  background: linear-gradient(135deg, var(--peach), var(--brand));
   color: #fff;
   font-size: 26px;
   font-weight: 600;
-  box-shadow: 0 4px 14px rgba(79, 106, 246, 0.4);
+  box-shadow: 0 4px 14px rgba(242, 120, 140, 0.45);
   border: 3px solid var(--bg);
 }
 .nav-item.nav-add.active .nav-icon {
@@ -1113,4 +1117,168 @@ button {
 .tl-add-hint {
   color: var(--brand-ink);
   font-weight: 700;
+}
+
+/* ---------- Lucky the mascot ---------- */
+.lucky-card {
+  display: flex;
+  gap: 6px;
+  padding: 14px 16px 16px 8px;
+  background: linear-gradient(150deg, #fff6df 0%, #ffe9ee 100%);
+  border-color: #f7ddc4;
+  overflow: hidden;
+}
+.lucky-wrap {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: flex-end;
+  -webkit-tap-highlight-color: transparent;
+}
+.lucky-img {
+  width: 118px;
+  height: auto;
+  display: block;
+  animation: lucky-bob 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 6px 10px rgba(180, 120, 70, 0.25));
+}
+.lucky-wrap:active .lucky-img {
+  animation: lucky-wiggle 0.5s ease-in-out;
+}
+@keyframes lucky-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-6px) rotate(1deg); }
+}
+@keyframes lucky-wiggle {
+  0%, 100% { transform: rotate(0) scale(1); }
+  25% { transform: rotate(-5deg) scale(1.05); }
+  60% { transform: rotate(5deg) scale(1.05); }
+}
+.hearts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.heart {
+  position: absolute;
+  bottom: 55%;
+  font-size: 16px;
+  opacity: 0;
+  animation: heart-float 1.1s ease-out forwards;
+}
+.heart.h0 { left: 8%; animation-delay: 0s; }
+.heart.h1 { left: 30%; animation-delay: 0.08s; }
+.heart.h2 { left: 52%; animation-delay: 0.16s; }
+.heart.h3 { left: 72%; animation-delay: 0.05s; }
+.heart.h4 { left: 88%; animation-delay: 0.2s; }
+.heart.h5 { left: 42%; animation-delay: 0.28s; }
+@keyframes heart-float {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(-72px) scale(1.15) rotate(12deg); opacity: 0; }
+}
+.lucky-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.lucky-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lucky-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.streak-pill {
+  font-size: 12px;
+  font-weight: 800;
+  color: #b3541e;
+  background: #ffe3c2;
+  border: 1px solid #ffd3a3;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.speech {
+  position: relative;
+  background: #fffdf9;
+  border: 1px solid #f5e3d0;
+  border-radius: 16px;
+  border-bottom-left-radius: 4px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--body);
+  box-shadow: var(--shadow-sm);
+}
+.week-dots {
+  display: flex;
+  gap: 4px;
+}
+.wdot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 0 4px;
+  border-radius: 12px;
+  background: rgba(255, 253, 249, 0.65);
+  border: 1px solid transparent;
+}
+.wdot-day {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.wdot-mark {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.wdot.done {
+  background: var(--brand-soft);
+}
+.wdot.done .wdot-mark {
+  color: var(--brand-ink);
+  font-weight: 800;
+}
+.wdot.today {
+  border-color: var(--brand);
+}
+.wdot.future {
+  opacity: 0.45;
+}
+.lucky-cta {
+  align-self: flex-start;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+.lucky-mini {
+  width: 104px;
+  height: auto;
+  display: block;
+  margin: 0 auto 8px;
+  animation: lucky-bob 2.6s ease-in-out infinite;
+}
+.lucky-hero {
+  width: 168px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  animation: lucky-bob 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 8px 14px rgba(180, 120, 70, 0.25));
+}
+@media (prefers-reduced-motion: reduce) {
+  .lucky-img, .lucky-mini, .lucky-hero, .heart {
+    animation: none;
+  }
 }

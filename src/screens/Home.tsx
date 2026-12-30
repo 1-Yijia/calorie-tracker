@@ -3,8 +3,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AppBar } from "../components/AppBar";
 import { NutrientCard } from "../components/NutrientCard";
 import { MealSlotRow } from "../components/MealSlotRow";
+import { LuckyCard } from "../components/LuckyCard";
 import { ZERO_NUTRIENTS } from "../lib/nutrients";
-import { SLOTS } from "../lib/slots";
+import { SLOTS, currentSlot } from "../lib/slots";
 import {
   dayTotals,
   entriesForSlot,
@@ -46,6 +47,7 @@ export default function Home() {
   const [perSlot, setPerSlot] = useState<Record<string, { kcal: number; count: number }>>(
     {},
   );
+  const entryCount = Object.values(perSlot).reduce((n, s) => n + s.count, 0);
 
   useEffect(() => {
     setLimits(getLimits());
@@ -95,6 +97,16 @@ export default function Home() {
             ›
           </button>
         </div>
+
+        <LuckyCard
+          date={date}
+          totals={totals}
+          limits={limits}
+          entryCount={entryCount}
+          onLog={() =>
+            nav(`/log/${date === todayKey() ? currentSlot() : "morning"}?date=${date}`)
+          }
+        />
 
         {limits && (
           <NutrientCard

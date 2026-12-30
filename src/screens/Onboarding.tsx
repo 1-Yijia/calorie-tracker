@@ -18,8 +18,12 @@ export default function Onboarding() {
     <div className="screen">
       <div className="content">
         <div className="hero">
-          <h2>Welcome 👋</h2>
-          <p>Set your goal and details so we can tailor your daily targets.</p>
+          <img className="lucky-hero" src="/lucky.webp" alt="Lucky" />
+          <h2>Hi, I’m Lucky! 🍀</h2>
+          <p>
+            I’ll keep you company while you log. Set your goal and details so
+            we can tailor your daily targets.
+          </p>
         </div>
         <ProfileForm
           initialProfile={DEFAULT}

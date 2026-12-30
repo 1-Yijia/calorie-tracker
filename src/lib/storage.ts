@@ -278,3 +278,30 @@ export function slotTotals(date: string, slotId: MealSlotId): Nutrients {
 export function dayTotals(date: string): Nutrients {
   return sumNutrients(entriesForDay(date).map(entryTotals));
 }
+
+/* ---------- streaks (for Lucky) ---------- */
+
+export function loggedOn(date: string): boolean {
+  return readLogs().some((e) => e.date === date);
+}
+
+function shiftDayKey(dateKey: string, delta: number): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  return todayKey(new Date(y, m - 1, d + delta));
+}
+
+/**
+ * Consecutive days with at least one log entry, ending today — or
+ * yesterday if today isn't logged yet, so the streak stays "alive"
+ * until the day is over.
+ */
+export function loggingStreak(asOf = todayKey()): number {
+  const days = new Set(readLogs().map((e) => e.date));
+  let cursor = days.has(asOf) ? asOf : shiftDayKey(asOf, -1);
+  let streak = 0;
+  while (days.has(cursor)) {
+    streak++;
+    cursor = shiftDayKey(cursor, -1);
+  }
+  return streak;
+}

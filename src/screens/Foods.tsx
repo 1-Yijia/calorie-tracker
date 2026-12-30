@@ -121,7 +121,7 @@ export default function Foods() {
           </div>
         ) : (
           <div className="empty">
-            <span className="big">🥗</span>
+            <img className="lucky-mini" src="/lucky.webp" alt="Lucky" />
             {total === 0
               ? "No common foods yet. Add the foods you eat often — kopi-O bread, eggs, dumplings — with their metrics once, then logging them takes one tap."
               : `Nothing matches “${query.trim()}”.`}

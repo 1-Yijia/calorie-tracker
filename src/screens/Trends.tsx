@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppBar } from "../components/AppBar";
 import { CalorieRing } from "../components/CalorieRing";
-import { dayTotals, getLimits, todayKey } from "../lib/storage";
+import { dayTotals, getLimits, loggingStreak, todayKey } from "../lib/storage";
 
 type Mode = "month" | "week";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -186,6 +186,12 @@ export default function Trends() {
             k ? renderDay(k) : <span key={`b${i}`} className="day-cell blank" />,
           )}
         </div>
+
+        {loggingStreak() >= 2 && (
+          <p className="muted-note">
+            🍀 {loggingStreak()}-day logging streak — Lucky is so proud of you!
+          </p>
+        )}
 
         <div className="legend">
           <span>

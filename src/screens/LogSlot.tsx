@@ -329,7 +329,7 @@ export default function LogSlot() {
                 </div>
               ) : (
                 <div className="empty">
-                  <span className="big">🍽️</span>
+                  <img className="lucky-mini" src="/lucky.webp" alt="Lucky" />
                   Nothing logged for {slot(slotId).name} yet. Search a common
                   food above, or pick from your favourites.
                 </div>
@@ -342,7 +342,7 @@ export default function LogSlot() {
               </div>
             ) : (
               <div className="empty">
-                <span className="big">⭐</span>
+                <img className="lucky-mini" src="/lucky.webp" alt="Lucky" />
                 No favourites yet. Tap the ☆ on any common food to pin it here,
                 or manage everything on the Foods tab.
               </div>

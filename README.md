@@ -5,6 +5,9 @@ Healthy 365 meal log. No AI, no backend, no API keys — everything runs and
 stays on your device.
 
 - **Bottom navigation** — Today | Week | ＋ Add | Foods, one tap to anywhere.
+- **Lucky the mascot** 🍀 — she greets you on the home screen, reacts to how
+  today is going, shows your logging streak and this week's dots, and does a
+  happy wiggle with hearts when tapped. The app icon is Lucky too.
 - **Time-slotted meals** — log food into Early Morning / Morning / Midday /
   Afternoon / Evening / Night, not one flat list.
 - **Common foods** — the Foods tab is the one central place to add, edit or
@@ -68,7 +71,8 @@ It then launches fullscreen like a native app.
 
 ## Notes
 
-- Regenerate the app icons with `npm run icons` (edit `scripts/gen-icons.mjs`).
+- Lucky's artwork lives in `public/lucky.webp`; the app icons in
+  `public/icon-192.png` / `icon-512.png` are derived from it.
 
 ## Roadmap (not in this MVP)
 
