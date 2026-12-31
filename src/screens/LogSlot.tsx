@@ -40,7 +40,7 @@ export default function LogSlot() {
   const date = params.get("date") ?? todayKey();
 
   const [slotId, setSlotId] = useState<MealSlotId>(
-    (SLOTS.find((s) => s.id === slotParam)?.id ?? "morning") as MealSlotId,
+    (SLOTS.find((s) => s.id === slotParam)?.id ?? "breakfast") as MealSlotId,
   );
   const [tab, setTab] = useState<"slot" | "fav">("slot");
   const [query, setQuery] = useState("");

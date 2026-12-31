@@ -8,8 +8,9 @@ stays on your device.
 - **Lucky the mascot** 🍀 — she greets you on the home screen, reacts to how
   today is going, shows your logging streak and this week's dots, and does a
   happy wiggle with hearts when tapped. The app icon is Lucky too.
-- **Time-slotted meals** — log food into Early Morning / Morning / Midday /
-  Afternoon / Evening / Night, not one flat list.
+- **Four meals** — Breakfast, Lunch, Dinner and Snack, not one flat list.
+  (Entries logged under the old six time bands migrate automatically:
+  Morning→Breakfast, Midday→Lunch, Evening→Dinner, the rest→Snack.)
 - **Common foods** — the Foods tab is the one central place to add, edit or
   delete reusable foods with full per-serving metrics: calories, protein,
   carbs, fat, fibre, sugar and sodium. Selecting a common food while logging
@@ -26,6 +27,9 @@ stays on your device.
   weight), sugar and sodium, computed from your goal + profile
   (Mifflin-St Jeor) and hand-editable.
 - **Week view** — weekly/monthly calendar with average calories and protein.
+- **Backup** — export/import all your data as one JSON file from Daily
+  Limits (gear icon). Do this before deleting/re-adding the home-screen
+  app, e.g. to refresh the icon, since iOS may clear its storage.
 
 ## How it works
 
@@ -72,7 +76,7 @@ It then launches fullscreen like a native app.
 ## Notes
 
 - Lucky's artwork lives in `public/lucky.webp`; the app icons in
-  `public/icon-192.png` / `icon-512.png` are derived from it.
+  `public/icon-lucky-192.png` / `icon-lucky-512.png` are derived from it.
 
 ## Roadmap (not in this MVP)
 

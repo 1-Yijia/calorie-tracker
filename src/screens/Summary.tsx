@@ -73,7 +73,7 @@ export default function Summary() {
             className="iconbtn"
             aria-label="Add food"
             onClick={() =>
-              nav(`/log/${isToday ? currentSlot() : "morning"}?date=${date}`)
+              nav(`/log/${isToday ? currentSlot() : "breakfast"}?date=${date}`)
             }
           >
             +
@@ -135,6 +135,13 @@ export default function Summary() {
                         {s.name} <span className="rng">· {s.range}</span>
                       </span>
                       <span className="kc tnum">{kcal} kcal</span>
+                      <button
+                        className="tl-add-btn"
+                        onClick={() => nav(`/log/${s.id}?date=${date}`)}
+                        aria-label={`Add food to ${s.name}`}
+                      >
+                        ＋ add
+                      </button>
                     </div>
                     {entries.map((e) => (
                       <div className="tl-line" key={e.id}>

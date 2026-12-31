@@ -1282,3 +1282,30 @@ button {
     animation: none;
   }
 }
+.tl-add-btn {
+  border: none;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 800;
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.tl-add-btn:active {
+  background: var(--brand);
+  color: #fff;
+}
+.tl-head {
+  gap: 10px;
+}
+.tl-head .kc {
+  margin-left: auto;
+}
+.card-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}

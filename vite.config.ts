@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon-192.png", "icon-512.png", "lucky.webp"],
+      includeAssets: ["icon-lucky-192.png", "icon-lucky-512.png", "lucky.webp"],
       manifest: {
         name: "Calorie Tracker",
         short_name: "Calories",
@@ -21,10 +21,10 @@ export default defineConfig({
         orientation: "portrait",
         start_url: "/",
         icons: [
-          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "/icon-lucky-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icon-lucky-512.png", sizes: "512x512", type: "image/png" },
           {
-            src: "/icon-512.png",
+            src: "/icon-lucky-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",

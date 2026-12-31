@@ -7,13 +7,7 @@ export type Activity =
   | "active"
   | "very_active";
 
-export type MealSlotId =
-  | "early"
-  | "morning"
-  | "midday"
-  | "afternoon"
-  | "evening"
-  | "night";
+export type MealSlotId = "breakfast" | "lunch" | "dinner" | "snack";
 
 /**
  * The full set of metrics tracked for a food / log entry.

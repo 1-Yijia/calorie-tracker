@@ -104,7 +104,7 @@ export default function Home() {
           limits={limits}
           entryCount={entryCount}
           onLog={() =>
-            nav(`/log/${date === todayKey() ? currentSlot() : "morning"}?date=${date}`)
+            nav(`/log/${date === todayKey() ? currentSlot() : "breakfast"}?date=${date}`)
           }
         />
 

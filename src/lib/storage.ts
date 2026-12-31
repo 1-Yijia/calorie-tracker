@@ -210,11 +210,27 @@ export function bumpUsage(id: string, at = Date.now()): void {
 
 /* ---------- log entries ---------- */
 
+// Older versions used six time bands; fold them into the four meals.
+const LEGACY_SLOTS: Record<string, MealSlotId> = {
+  early: "snack",
+  morning: "breakfast",
+  midday: "lunch",
+  afternoon: "snack",
+  evening: "dinner",
+  night: "snack",
+};
+
+function normalizeSlot(raw: string | undefined): MealSlotId {
+  if (raw === "breakfast" || raw === "lunch" || raw === "dinner" || raw === "snack")
+    return raw;
+  return (raw && LEGACY_SLOTS[raw]) || "breakfast";
+}
+
 function normalizeEntry(raw: Partial<LogEntry>): LogEntry {
   return {
     id: raw.id ?? newId(),
     date: raw.date ?? todayKey(),
-    slot: raw.slot ?? "morning",
+    slot: normalizeSlot(raw.slot),
     foodItemId: raw.foodItemId ?? "",
     name: raw.name ?? "Unnamed food",
     unit: raw.unit?.trim() || "serving",
@@ -304,4 +320,44 @@ export function loggingStreak(asOf = todayKey()): number {
     cursor = shiftDayKey(cursor, -1);
   }
   return streak;
+}
+
+/* ---------- backup export / import ---------- */
+
+export type BackupSummary = { foods: number; entries: number };
+
+/** All on-device data as one JSON string, for safekeeping off the phone. */
+export function exportBackup(): string {
+  const data: Record<string, unknown> = {};
+  for (const [name, key] of Object.entries(K)) {
+    const raw = localStorage.getItem(key);
+    data[name] = raw ? JSON.parse(raw) : null;
+  }
+  return JSON.stringify(
+    { app: "calorie-tracker", version: 2, exportedAt: new Date().toISOString(), data },
+    null,
+    2,
+  );
+}
+
+/**
+ * Replace all on-device data from a backup file. Throws on anything that
+ * doesn't look like a calorie-tracker backup, leaving data untouched.
+ */
+export function importBackup(json: string): BackupSummary {
+  const parsed = JSON.parse(json) as {
+    app?: string;
+    data?: Record<string, unknown>;
+  };
+  if (parsed.app !== "calorie-tracker" || !parsed.data)
+    throw new Error("That file isn't a Calorie Tracker backup.");
+  const { data } = parsed;
+  if (!Array.isArray(data.foods) || !Array.isArray(data.logs))
+    throw new Error("That backup is missing its foods/logs.");
+  for (const [name, key] of Object.entries(K)) {
+    const value = data[name];
+    if (value == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  }
+  return { foods: data.foods.length, entries: data.logs.length };
 }
